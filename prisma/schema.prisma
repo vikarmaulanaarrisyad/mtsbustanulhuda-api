@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(100)
+  email     String    @unique @db.VarChar(100)
+  username  String    @unique
+  password  String
+  token     String?   @db.VarChar(100)
+  avatar    String?
+
+  posts     Post[]
+  comments  Comment[]
+
+  @@map("users")
+  Announcement Announcement[]
+}
+
+model Category {
+  id            Int       @id @default(autoincrement())
+  categoryName  String    @db.VarChar(200)
+  categorySlug  String    @db.VarChar(200)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  posts         Post[]
+}
+
+model Post {
+  id                  Int       @id @default(autoincrement())
+  postTitle           String    @db.VarChar(200)
+  postSlug            String    @db.VarChar(200)
+  postContent         String?
+  postImage           String?
+  postStatus          Boolean   @default(false)
+  postVisibility      Boolean   @default(false)
+  postCommentStatus   Boolean   @default(false)
+  postCounter         Int       @default(0)
+
+  author              User      @relation(fields: [authorId], references: [id])
+  authorId            Int
+
+  category            Category  @relation(fields: [categoryId], references: [id])
+  categoryId          Int
+
+  comments            Comment[]
+
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@map("posts")
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  content   String
+
+  post      Post     @relation(fields: [postId], references: [id])
+  postId    Int
+
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("comments")
+}
+
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String
+
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int
+
+  createdAt DateTime @default(now())
+}
+
+model AcademicYear {
+  id         Int       @id @default(autoincrement())
+  name       String    @unique // e.g. "2024/2025"
+  isActive   Boolean   @default(false)
+
+  semesters  Semester[]
+  students   Student[]
+  promotions StudentPromotion[]
+
+  StudentRegistration StudentRegistration[]
+}
+
+model Semester {
+  id              Int           @id @default(autoincrement())
+  name            String        // e.g., "Odd", "Even"
+  isActive        Boolean       @default(false)
+
+  academicYear    AcademicYear  @relation(fields: [academicYearId], references: [id])
+  academicYearId  Int
+}
+
+model Curriculum {
+  id        Int     @id @default(autoincrement())
+  name      String
+  code      String  @unique
+
+  classes   Class[]
+}
+
+model Class {
+  id             Int            @id @default(autoincrement())
+  name           String         // e.g., "VII A"
+  curriculum     Curriculum     @relation(fields: [curriculumId], references: [id])
+  curriculumId   Int
+
+  studentClasses StudentClass[]
+  fromPromotions StudentPromotion[] @relation("FromClass")
+  toPromotions   StudentPromotion[] @relation("ToClass")
+}
+
+model Student {
+  id              Int              @id @default(autoincrement())
+  name            String
+  nisn            String           @unique
+  academicYear    AcademicYear     @relation(fields: [academicYearId], references: [id])
+  academicYearId  Int
+
+  studentClasses  StudentClass[]
+  promotions      StudentPromotion[]
+  graduation      Graduation?
+
+  studentRegistration StudentRegistration? @relation(fields: [studentRegistrationId], references: [id])
+  studentRegistrationId Int? // Optional if linked
+}
+
+model StudentClass {
+  id         Int     @id @default(autoincrement())
+  student    Student @relation(fields: [studentId], references: [id])
+  studentId  Int
+
+  class      Class   @relation(fields: [classId], references: [id])
+  classId    Int
+
+  year       Int
+}
+
+model StudentPromotion {
+  id             Int           @id @default(autoincrement())
+  student        Student       @relation(fields: [studentId], references: [id])
+  studentId      Int
+
+  fromClass      Class         @relation("FromClass", fields: [fromClassId], references: [id])
+  fromClassId    Int
+
+  toClass        Class         @relation("ToClass", fields: [toClassId], references: [id])
+  toClassId      Int
+
+  academicYear   AcademicYear  @relation(fields: [academicYearId], references: [id])
+  academicYearId Int
+
+  isCancelled    Boolean       @default(false)
+}
+
+model Graduation {
+  id         Int     @id @default(autoincrement())
+  student    Student @relation(fields: [studentId], references: [id])
+  studentId  Int @unique
+
+  year       Int
+  status     String   // e.g. "Graduated", "Not Graduated"
+  notes      String?
+}
+
+model StudentRegistration {
+  id           Int      @id @default(autoincrement())
+  fullName     String
+  nisn         String   @unique
+  gender       String
+  birthPlace   String
+  birthDate    DateTime
+  address      String
+  previousSchool String
+  phoneNumber  String
+  email        String   @unique
+  registrationDate DateTime @default(now())
+  status       PpdbStatus @default(PENDING)
+
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
+  academicYearId Int
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  Student Student[]
+
+  Document Document[]
+}
+
+model Document {
+  id          Int      @id @default(autoincrement())
+  fileName    String   // nama file di server
+  originalName String  // nama file asli saat upload
+  fileType    String   // pdf, jpg, png
+  fileSize    Int      // ukuran dalam byte
+  studentRegistration        StudentRegistration @relation(fields: [studentRegistrationId], references: [id], onDelete: Cascade)
+  studentRegistrationId      Int
+
+  createdAt   DateTime @default(now())
+}
+
+enum PpdbStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REGISTERED // After officially enrolled
+}
+
